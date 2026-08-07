@@ -281,7 +281,13 @@ class AccountChartTemplate(models.AbstractModel):
             refund_account = (
                 created_accounts_refs.get(ref_rep_acc_key) if ref_rep_acc_key else False
             )
-            company_tax._update_repartition_lines(invoice_account.id, refund_account.id)
+            # sudo(): esse método roda como pre-commit hook ao criar QUALQUER
+            # empresa nova (account/models/company.py chama try_loading), com
+            # o usuário que criou a empresa — que ainda não tem essa empresa
+            # em allowed_company_ids (comita só depois). Sem sudo, a regra
+            # multiempresa de account.tax bloqueia a leitura das repartition
+            # lines e a criação de empresa falha por completo.
+            company_tax.sudo()._update_repartition_lines(invoice_account.id, refund_account.id)
 
         # Void default company sale/purchase taxes:
         company.account_sale_tax_id = None
