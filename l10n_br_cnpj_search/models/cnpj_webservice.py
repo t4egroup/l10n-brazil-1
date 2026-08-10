@@ -124,6 +124,7 @@ class CNPJWebservice(models.AbstractModel):
         if code:
             legal_nature_id = (
                 self.env["l10n_br_fiscal.legal.nature"]
+                .sudo()
                 .search([("code_unmasked", "=", code)], limit=1)
                 .id
             )
@@ -137,6 +138,7 @@ class CNPJWebservice(models.AbstractModel):
         if code:
             cnae_id = (
                 self.env["l10n_br_fiscal.cnae"]
+                .sudo()
                 .search([("code_unmasked", "=", code)])
                 .id
             )
