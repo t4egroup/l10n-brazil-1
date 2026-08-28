@@ -162,7 +162,7 @@ class Partner(models.Model):
                                 "(ID %(partner_id)s) with this CNPJ %(vat)s!",
                                 name=matches[0].name,
                                 partner_id=matches[0].id,
-                                vat=self.vat,
+                                vat=record.vat,
                             )
                         )
                 elif not record.is_company:
