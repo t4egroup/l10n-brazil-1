@@ -169,6 +169,15 @@ class OperationLine(models.Model):
         return document_type
 
     def _get_cfop(self, company, partner):
+        if not partner:
+            # NFC-e "consumidor não identificado": nenhum destinatário
+            # declarado (venda de balcão comum). partner.state_id/
+            # country_id são recordsets vazios nesse caso, que nunca são
+            # == aos da empresa -- os dois "if" abaixo (não elif) então
+            # disparam em sequência e o último a bater sempre vence,
+            # terminando em cfop_export_id mesmo para uma venda dentro do
+            # próprio estado. Trata a ausência de parceiro como interna.
+            return self.cfop_internal_id
         cfop = self.env["l10n_br_fiscal.cfop"]
         if partner.state_id == company.state_id:
             cfop = self.cfop_internal_id
