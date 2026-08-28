@@ -321,7 +321,17 @@ class NFe(spec_models.StackedModel):
             company_partner = doc.company_id.partner_id
             partner = doc.partner_id
             partner_shipping = doc.partner_shipping_id
-            if (
+            if not partner:
+                # NFC-e "consumidor não identificado": nenhum destinatário
+                # declarado (o caso normal de venda de balcão, ver
+                # l10n_br_acbr.acbr_partner_is_placeholder). Sem parceiro,
+                # partner.state_id/country_id são recordsets vazios, que
+                # nunca são == aos da empresa -- as duas cláusulas abaixo
+                # cairiam no else (idDest="3", operação com exterior) para
+                # uma venda comum dentro do próprio estado. Trata a
+                # ausência de parceiro como operação interna.
+                doc.nfe40_idDest = "1"
+            elif (
                 partner_shipping
                 and company_partner == partner
                 and partner.state_id != partner_shipping.state_id
