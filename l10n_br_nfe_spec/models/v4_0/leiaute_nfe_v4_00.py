@@ -8,7 +8,65 @@ from odoo import fields, models
 
 from .dfe_tipos_basicos_v1_00 import (
     TTPCREDPRESIBSZFM,
+    GMono,
+    GMonoDif,
+    GMonoPadrao,
+    GMonoRet,
+    GMonoReten,
+    TajusteCompet,
+    Tcibs,
+    TcibsGCbs,
+    TcibsGIbsmun,
+    TcibsGIbsuf,
+    TcompraGov,
+    TcompraGovReduzido,
+    TcredPres,
+    TcredPresIbszfm,
+    TcredPresOper,
+    TdevTrib,
+    Tdif,
+    TestornoCred,
+    Tibscbstot,
+    TibscbstotGCbs,
+    TibscbstotGEstornoCred,
+    TibscbstotGIbs,
+    TibscbstotGIbsmun,
+    TibscbstotGIbsuf,
+    TibscbsmonoTot,
+    TibscbsmonoTotGCbs,
+    TibscbsmonoTotGEstornoCred,
+    TibscbsmonoTotGIbs,
+    TibscbsmonoTotGIbsmun,
+    TibscbsmonoTotGIbsuf,
+    Tis,
+    Tistot,
+    Tmonofasia,
+    Tred,
+    TtransfCred,
+    TtribBpe,
+    TtribCompraGov,
+    TtribCte,
+    TtribNf3E,
+    TtribNfag,
+    TtribNfce,
+    TtribNfcom,
+    TtribNfe,
+    TtribNfgas,
+    TtribRegular,
 )
+# These 45 classes are xsdata's leaf spec models for the 2026 CBS/IBS tax
+# reform (Tcibs*, TdevTrib, Tdif, Tred, ...) plus older device/fuel/credit
+# types (GMono*, TcredPres*, ...) -- generated into dfe_tipos_basicos_v1_00
+# but never imported here. spec_driven_model's SpecMixin._odoo_name_to_class
+# resolves a leaf model's own Python class by scanning THIS module's
+# (leiaute_nfe_v4_00, this file) namespace via inspect.getmembers(), which
+# only sees classes literally imported into it -- so any leaf class missing
+# from this import list can never be concretized into a real table by
+# _register_remaining_schema_models_hook, no matter how many times a module
+# update runs. Confirmed live: nfe.40.tdevtrib had real referencing fields
+# in ir_model_fields (from nfe.40.tcibs_gcbs et al, themselves only built
+# because of stale historical DB state) yet stayed abstract forever,
+# breaking NFe XML import wherever a document uses these newer fields.
 from .tipos_basico_v4_00 import (
     TAMB,
     TCODUFIBGE,
