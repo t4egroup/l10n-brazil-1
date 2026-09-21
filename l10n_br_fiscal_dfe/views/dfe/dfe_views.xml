@@ -32,6 +32,11 @@
                         <group>
                             <field name="last_query" readonly="1" />
                             <field name="use_cron" />
+                            <field name="gestum_next_query_after" readonly="1" />
+                            <field name="gestum_blocked_until" readonly="1"
+                                   invisible="not gestum_blocked_until" />
+                            <field name="gestum_force_next_query"
+                                   invisible="not gestum_next_query_after" />
                         </group>
                     </group>
 
