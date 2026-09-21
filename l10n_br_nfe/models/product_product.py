@@ -38,8 +38,22 @@ class ProductProduct(models.Model):
             rec_dict["default_code"] = parent_dict["nfe40_cProd"]
             domain_default_code = [("default_code", "=", rec_dict.get("default_code"))]
 
-        domain = expression.OR([domain_name, domain_barcode, domain_default_code])
-        match = self.search(domain, limit=1)
+        # Só entram no OR os critérios que realmente têm valor: em
+        # expression.OR um domínio VAZIO vale "traz tudo", e OR com "traz
+        # tudo" colapsa o filtro inteiro em [(1, '=', 1)]. Como
+        # domain_barcode fica vazio sempre que o item vem "SEM GTIN"
+        # (rotina em fornecedor pequeno), o search caía em TODOS os
+        # produtos e o limit=1 devolvia um QUALQUER -- confirmado ao
+        # vivo: um item "ITEM INEXISTENTE XYZ" casou com uma sandália do
+        # catálogo. Isso vincula a linha da nota ao produto errado sem
+        # nenhum aviso, e com entrada de estoque automática a mercadoria
+        # entraria no item errado.
+        domains = [
+            domain
+            for domain in (domain_name, domain_barcode, domain_default_code)
+            if domain
+        ]
+        match = self.search(expression.OR(domains), limit=1) if domains else None
         if match:
             return match.id
 
