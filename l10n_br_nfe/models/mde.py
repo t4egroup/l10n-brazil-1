@@ -5,6 +5,7 @@ import base64
 import logging
 import re
 
+from erpbrasil.edoc.mde import MDe as _ErpbrasilMDe
 from erpbrasil.transmissao import TransmissaoSOAP
 from nfelib.nfe.ws.edoc_legacy import MDeAdapter as edoc_mde
 from requests import Session
@@ -25,6 +26,55 @@ from ..constants.mde import (
 )
 
 _logger = logging.getLogger(__name__)
+
+
+def _patch_erpbrasil_event_id():
+    """Corrige o atributo Id do evento de manifestação na erpbrasil.
+
+    Em erpbrasil/edoc/mde.py o Id é montado por interpolação direta do
+    enum do tipo de evento:
+
+        Id=f"ID{tpEvento}{chave}{nSeqEvento.zfill(2)}"
+
+    Uma f-string chama str() no enum, que devolve o NOME do membro
+    ("tpEventoType._2_10210") em vez do valor ("210210"). O Id sai
+    "IDtpEventoType._2_10210..." e a SEFAZ rejeita o lote inteiro com
+    "225 - Rejeicao: Falha no Esquema XML do lote de NF-e", porque o Id
+    tem que casar o padrão ID + 52 dígitos. O elemento <tpEvento> em si
+    sai correto -- só o Id quebra --, então o erro não é óbvio olhando a
+    resposta.
+
+    Confirmado ao vivo contra a SEFAZ homologação: com o Id corrigido a
+    mesma chamada passa a voltar "128 - Lote de evento processado".
+    Sem isto NENHUMA das quatro manifestações (ciência, confirmação,
+    desconhecimento, operação não realizada) funciona.
+
+    Correção aplicada aqui, no import do módulo, porque a erpbrasil é
+    pacote pip de terceiro: corrigir no site-packages se perderia a cada
+    reconstrução da imagem.
+    """
+    original = _ErpbrasilMDe.nfe_recepcao_monta_evento
+    if getattr(original, "_gestum_event_id_patched", False):
+        return
+
+    def nfe_recepcao_monta_evento(
+        self, chave, cnpj_cpf, tpEvento, descEvento, xJust=None, **kwargs
+    ):
+        return original(
+            self,
+            chave,
+            cnpj_cpf,
+            getattr(tpEvento, "value", tpEvento),
+            descEvento,
+            xJust=xJust,
+            **kwargs,
+        )
+
+    nfe_recepcao_monta_evento._gestum_event_id_patched = True
+    _ErpbrasilMDe.nfe_recepcao_monta_evento = nfe_recepcao_monta_evento
+
+
+_patch_erpbrasil_event_id()
 
 
 class MDe(models.Model):
