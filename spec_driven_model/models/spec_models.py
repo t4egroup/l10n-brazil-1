@@ -204,6 +204,20 @@ class SpecModel(models.Model):
         for _name, base_class in cls.spec_module_classes(spec_module):
             if base_class._name == odoo_name:
                 return base_class
+        # Some schemas split their spec models in several sibling files (ex:
+        # the IBS/CBS types of the Brazilian tax reform live in
+        # dfe_tipos_basicos_v1_00, not in leiaute_nfe_v4_00). Look for the
+        # class in the other modules of the same package too, otherwise these
+        # models never become concrete (no SQL table).
+        package = spec_module.rsplit(".", 1)[0] + "."
+        for sibling in sorted(sys.modules):
+            if sibling == spec_module or not sibling.startswith(package):
+                continue
+            if sibling.count(".") != spec_module.count("."):
+                continue  # only modules directly inside the package
+            for _name, base_class in cls.spec_module_classes(sibling):
+                if getattr(base_class, "_name", None) == odoo_name:
+                    return base_class
         return None
 
 

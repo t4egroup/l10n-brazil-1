@@ -6,9 +6,11 @@ import inspect
 import itertools
 import logging
 import re
+import sys
+import types
 from datetime import datetime
 from enum import Enum
-from typing import ForwardRef
+from typing import ForwardRef, List, Optional
 
 from odoo import Command, api, models
 
@@ -67,6 +69,45 @@ class SpecMixinImport(models.AbstractModel):
         return vals
 
     @api.model
+    def _legacy_field_type(self, node, attr):
+        """
+        Since nfelib 2.6 the bindings use ``from __future__ import annotations``,
+        so ``dataclasses.Field.type`` is a plain string such as
+        ``'Optional[Tnfe.InfNfe.Ide]'`` or ``'list[Tnfe.InfNfe.Det]'`` instead of
+        a typing object. Rewrite it in the shape ``_build_attr`` expects
+        (``Optional[ForwardRef('X')]``, ``List[ForwardRef('X')]`` for binding
+        classes, or a plain simple type otherwise).
+        """
+        fspec = attr[1]
+        if not isinstance(fspec.type, str):
+            return attr
+        inner = fspec.type.strip()
+        match = re.fullmatch(r"(?:typing\.)?Optional\[(.+)\]", inner)
+        if match:
+            inner = match.group(1).strip()
+        is_list = False
+        match = re.fullmatch(r"(?:list|List)\[(.+)\]", inner)
+        if match:
+            inner, is_list = match.group(1).strip(), True
+        # The field may be inherited, so the name must be looked up in the module
+        # of the class that declared it: walk the whole MRO.
+        is_binding = False
+        for klass in type(node).__mro__:
+            target = sys.modules.get(klass.__module__)
+            for part in inner.split("."):
+                target = getattr(target, part, None)
+            if target is not None and dataclasses.is_dataclass(target):
+                is_binding = True
+                break
+        # otherwise it is a SimpleType (str, Decimal, XmlDate, Enum...)
+        inner_type = ForwardRef(inner) if is_binding else str
+        new_type = List[inner_type] if is_list else Optional[inner_type]
+        return (
+            attr[0],
+            types.SimpleNamespace(type=new_type, metadata=fspec.metadata),
+        )
+
+    @api.model
     def _build_attr(self, node, fields, vals, path, attr):
         """
         Build an Odoo field from a binding attribute.
@@ -74,6 +115,7 @@ class SpecMixinImport(models.AbstractModel):
         value = getattr(node, attr[0])
         if value is None or value == []:
             return False
+        attr = self._legacy_field_type(node, attr)
         prefix = f"{self._spec_prefix()}"
         key = f"{prefix}_{attr[1].metadata.get('name', attr[0])}"
         child_path = f"{path}.{key}"
