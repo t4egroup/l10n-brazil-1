@@ -1338,11 +1338,16 @@ class NFeLine(spec_models.StackedModel):
         if key in ["nfe40_CST", "nfe40_modBC", "nfe40_CSOSN"]:
             return  # (dealt with in _build_many2one)
 
-        if key.startswith("nfe40_ICMS") and key not in [
-            "nfe40_ICMS",
-            "nfe40_ICMSTot",
-            "nfe40_ICMSUFDest",
-        ]:
+        # The ICMS node lists every ICMS group as an optional attribute and only
+        # the one present in the XML is filled. Take the filled one, and only if
+        # the selection knows it: nfelib 3.4 appended ICMSPrevistoPagtoAntecip,
+        # and taking every attribute let the last one win and crash the import.
+        # Groups the selection does not list are left to _compute_choice_icms.
+        if (
+            value is not None
+            and key.startswith("nfe40_ICMS")
+            and key in dict(ICMS_SELECTION)
+        ):
             vals["nfe40_choice_icms"] = key
 
         if key == "nfe40_vUnCom":
